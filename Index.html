@@ -1,1 +1,735 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบคำนวณเกณฑ์คะแนนและประเมินค่า (เต็ม 500)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'IBM Plex Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
+        }
+        /* Custom range slider styling */
+        input[type="range"].grade-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 10px;
+            border-radius: 9999px;
+            background: linear-gradient(90deg, #fda4af 0%, #fdba74 60%, #fcd34d 70%, #93c5fd 80%, #6ee7b7 90%, #10b981 100%);
+            outline: none;
+        }
+        input[type="range"].grade-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            background: #ffffff;
+            border: 3px solid #0f172a;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"].grade-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type="range"].grade-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            background: #ffffff;
+            border: 3px solid #0f172a;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+        <!-- Header -->
+        <header class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div class="space-y-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                    <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>คะแนนเต็ม 500 (ส่วนที่ 1: 350 / ส่วนที่ 2: 150)</span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                    ระบบคำนวณเกณฑ์คะแนนและประเมินค่า
+                </h1>
+                <p class="text-sm text-slate-600 max-w-2xl">
+                    คำนวณเกณฑ์เปอร์เซ็นต์แบบ Real-time พร้อมจัดสมดุลตัวเลือกคะแนนทั้ง 20 ข้อให้อยู่ในระนาบใกล้เคียงกัน และรองรับการปรับแต่งรายข้อ
+                </p>
+            </div>
 
+            <div class="flex flex-wrap items-center gap-3">
+                <span id="modeBadge" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span>โหมด: อัตโนมัติตามเกณฑ์</span>
+                </span>
+                <button type="button" id="resetBalancedBtn"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 active:scale-[0.99] transition shadow-sm cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span>รีเซ็ตตามคำแนะนำสมดุล</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Top Control Section -->
+        <section class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <!-- Percent Numeric Input -->
+                <div class="lg:col-span-4 space-y-2">
+                    <label for="percentInput" class="block text-sm font-semibold text-slate-700">
+                        เปอร์เซ็นต์เป้าหมาย / ปัจจุบัน (%)
+                    </label>
+                    <div class="relative">
+                        <input id="percentInput" type="number" min="0" max="100" step="0.01" value="80.00"
+                            class="w-full rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 pr-12 text-2xl font-bold text-slate-900 focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 outline-none transition">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-400">%</span>
+                    </div>
+                </div>
+
+                <!-- Slider & Quick Presets -->
+                <div class="lg:col-span-8 space-y-4">
+                    <div>
+                        <div class="flex justify-between text-xs font-medium text-slate-500 mb-2">
+                            <span>0.00%</span>
+                            <span class="text-rose-600 font-semibold">59.99%</span>
+                            <span class="text-orange-600 font-semibold">60.00%</span>
+                            <span class="text-amber-600 font-semibold">70.00%</span>
+                            <span class="text-blue-600 font-semibold">80.00%</span>
+                            <span class="text-emerald-600 font-semibold">90.00%</span>
+                            <span>100.00%</span>
+                        </div>
+                        <input id="percentSlider" type="range" min="0" max="100" step="0.01" value="80.00" class="w-full grade-slider">
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-slate-500 mr-1">ปุ่มลัด:</span>
+                        <button type="button" data-preset="90.00" class="preset-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer">90.00%</button>
+                        <button type="button" data-preset="80.00" class="preset-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition cursor-pointer">80.00%</button>
+                        <button type="button" data-preset="70.00" class="preset-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">70.00%</button>
+                        <button type="button" data-preset="60.00" class="preset-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 transition cursor-pointer">60.00%</button>
+                        <button type="button" data-preset="59.99" class="preset-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition cursor-pointer">59.99%</button>
+                        <button type="button" data-preset="100.00" class="preset-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition cursor-pointer">100.00%</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grade Status Banner -->
+            <div id="statusBanner" class="rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors">
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div id="statusIconWrap" class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 id="statusTitle" class="text-lg font-bold">ระดับดีมาก (80%–89.99%)</h2>
+                            <span id="statusRuleTag" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-white/80 border border-current/15">เกณฑ์ขั้นต่ำ (Math.ceil)</span>
+                        </div>
+                        <p id="statusDesc" class="text-sm opacity-90 mt-0.5">คะแนนเป้าหมายรวม 400 จาก 500 คะแนน</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-semibold">
+                    <span id="targetTotalPill" class="px-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-slate-800">เป้าคำนวณรวม: 400</span>
+                    <span id="targetPart1Pill" class="px-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-slate-800">เป้าส่วนที่ 1: 280</span>
+                    <span id="targetPart2Pill" class="px-3 py-1.5 rounded-xl bg-white/90 border border-slate-200 text-slate-800">เป้าส่วนที่ 2: 120</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Summary Cards (3 Cards + ÷ 5 display) -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Part 1 Card -->
+            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold text-slate-600">ส่วนที่ 1 (6 ข้อ)</span>
+                    <span id="part1PctBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">0.00%</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="part1Score" class="text-4xl font-bold text-slate-900">0</span>
+                    <span class="text-sm font-medium text-slate-500">/ 350 คะแนน</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div id="part1Bar" class="h-full rounded-full bg-indigo-600 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <span id="part1Div5Badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        หาร 5: 0.00
+                    </span>
+                    <span id="part1TargetDiv5" class="text-[11px] font-medium text-slate-500">เป้า ÷ 5: 0.00</span>
+                </div>
+                <div id="part1Compare" class="text-xs font-medium text-slate-600 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                    <span>เทียบเป้า: -</span>
+                </div>
+            </div>
+
+            <!-- Part 2 Card -->
+            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold text-slate-600">ส่วนที่ 2 (14 ข้อ)</span>
+                    <span id="part2PctBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700">0.00%</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="part2Score" class="text-4xl font-bold text-slate-900">0</span>
+                    <span class="text-sm font-medium text-slate-500">/ 150 คะแนน</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                    <div id="part2Bar" class="h-full rounded-full bg-sky-600 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <span id="part2Div5Badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-100">
+                        หาร 5: 0.00
+                    </span>
+                    <span id="part2TargetDiv5" class="text-[11px] font-medium text-slate-500">เป้า ÷ 5: 0.00</span>
+                </div>
+                <div id="part2Compare" class="text-xs font-medium text-slate-600 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                    <span>เทียบเป้า: -</span>
+                </div>
+            </div>
+
+            <!-- Total Card -->
+            <div class="bg-slate-900 text-white rounded-3xl shadow-sm p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold text-slate-300">คะแนนรวมทั้งหมด</span>
+                    <span id="totalPctBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-white/15 text-white">0.00%</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="totalScore" class="text-4xl font-bold text-white">0</span>
+                    <span class="text-sm font-medium text-slate-400">/ 500 คะแนน</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                    <div id="totalBar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <span id="totalDiv5Badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold bg-emerald-400/15 text-emerald-300 border border-emerald-400/30">
+                        หาร 5: 0.00
+                    </span>
+                    <span id="totalTargetDiv5" class="text-[11px] font-medium text-slate-400">เป้า ÷ 5: 0.00</span>
+                </div>
+                <div id="totalCompare" class="text-xs font-medium text-slate-300 flex items-center justify-between border-t border-white/10 pt-2.5">
+                    <span>เทียบเป้า: -</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grade Criteria Table (5 Rows) -->
+        <section class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">ตารางเกณฑ์ประเมินค่า (5 ระดับ)</h2>
+                    <p class="text-sm text-slate-500">คลิกที่แถวใดก็ได้เพื่อกระโดดไปยังเปอร์เซ็นต์เริ่มต้นของระดับนั้น</p>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                            <th class="py-3.5 px-4 font-semibold">ระดับเกรด</th>
+                            <th class="py-3.5 px-4 font-semibold">คำอธิบาย</th>
+                            <th class="py-3.5 px-4 font-semibold text-center">ช่วงเปอร์เซ็นต์</th>
+                            <th class="py-3.5 px-4 font-semibold text-center">ส่วนที่ 1 (350)</th>
+                            <th class="py-3.5 px-4 font-semibold text-center">ส่วนที่ 2 (150)</th>
+                            <th class="py-3.5 px-4 font-semibold text-center">รวม (500)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr id="gradeRow-excellent" data-jump="90.00" class="grade-row cursor-pointer hover:bg-emerald-50/70 transition">
+                            <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">90%–100%</td>
+                            <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">ระดับดีเยี่ยม</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">90.00% – 100.00%</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">315 – 350</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">135 – 150</td>
+                            <td class="py-3.5 px-4 text-center font-semibold whitespace-nowrap">450 – 500</td>
+                        </tr>
+                        <tr id="gradeRow-verygood" data-jump="80.00" class="grade-row cursor-pointer hover:bg-blue-50/70 transition">
+                            <td class="py-3.5 px-4 font-bold text-blue-700 whitespace-nowrap">80%–89.99%</td>
+                            <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">ระดับดีมาก</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">80.00% – 89.99%</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">280 – 314</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">120 – 134</td>
+                            <td class="py-3.5 px-4 text-center font-semibold whitespace-nowrap">400 – 449</td>
+                        </tr>
+                        <tr id="gradeRow-good" data-jump="70.00" class="grade-row cursor-pointer hover:bg-amber-50/70 transition">
+                            <td class="py-3.5 px-4 font-bold text-amber-700 whitespace-nowrap">70%–79.99%</td>
+                            <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">ระดับดี</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">70.00% – 79.99%</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">245 – 279</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">105 – 119</td>
+                            <td class="py-3.5 px-4 text-center font-semibold whitespace-nowrap">350 – 399</td>
+                        </tr>
+                        <tr id="gradeRow-fair" data-jump="60.00" class="grade-row cursor-pointer hover:bg-orange-50/70 transition">
+                            <td class="py-3.5 px-4 font-bold text-orange-700 whitespace-nowrap">60%–69.99%</td>
+                            <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">ระดับพอใช้</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">60.00% – 69.99%</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">210 – 244</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">90 – 104</td>
+                            <td class="py-3.5 px-4 text-center font-semibold whitespace-nowrap">300 – 349</td>
+                        </tr>
+                        <tr id="gradeRow-below" data-jump="59.99" class="grade-row cursor-pointer hover:bg-rose-50/70 transition">
+                            <td class="py-3.5 px-4 font-bold text-rose-700 whitespace-nowrap">ต่ำกว่า 60%</td>
+                            <td class="py-3.5 px-4 text-slate-700 whitespace-nowrap">ต่ำกว่าเกณฑ์</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">0.00% – 59.99%</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">0 – 209</td>
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">0 – 89</td>
+                            <td class="py-3.5 px-4 text-center font-semibold whitespace-nowrap">0 – 299</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Questions Sections -->
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <!-- Part 1 -->
+            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">ส่วนที่ 1: 6 ข้อ (เต็ม 350)</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">ระดับ 0 = สูงสุด, ระดับ 4 = ต่ำสุด</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="part1MaxBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">สูงสุดทุกข้อ</button>
+                        <button type="button" id="part1MinBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">ต่ำสุดทุกข้อ</button>
+                    </div>
+                </div>
+                <div id="part1List" class="space-y-3"></div>
+            </div>
+
+            <!-- Part 2 -->
+            <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-900">ส่วนที่ 2: 14 ข้อ (เต็ม 150)</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">ระดับ 0 = สูงสุด, ระดับ 4 = ต่ำสุด</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="part2MaxBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">สูงสุดทุกข้อ</button>
+                        <button type="button" id="part2MinBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">ต่ำสุดทุกข้อ</button>
+                    </div>
+                </div>
+                <div id="part2List" class="space-y-3"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // โครงสร้างคะแนนตามสเปก (index 0 = สูงสุด ... index 4 = ต่ำสุด)
+        const PART1_QUESTIONS = [
+            { id: 'p1-1', label: 'ข้อ 1', options: [100, 85, 70, 50, 30] },
+            { id: 'p1-2', label: 'ข้อ 2', options: [50, 43, 35, 25, 15] },
+            { id: 'p1-3', label: 'ข้อ 3', options: [50, 43, 35, 25, 15] },
+            { id: 'p1-4', label: 'ข้อ 4', options: [50, 43, 35, 25, 15] },
+            { id: 'p1-5', label: 'ข้อ 5', options: [50, 43, 35, 25, 15] },
+            { id: 'p1-6', label: 'ข้อ 6', options: [50, 43, 35, 25, 15] }
+        ];
+
+        const PART2_QUESTIONS = [
+            { id: 'p2-1', label: 'ข้อ 1', options: [15, 13, 11, 8, 5] },
+            { id: 'p2-2', label: 'ข้อ 2', options: [15, 13, 11, 8, 5] },
+            ...Array.from({ length: 12 }, (_, idx) => ({
+                id: `p2-${idx + 3}`,
+                label: `ข้อ ${idx + 3}`,
+                options: [10, 9, 7, 5, 3]
+            }))
+        ];
+
+        const MAX_PART1 = 350;
+        const MAX_PART2 = 150;
+        const MAX_TOTAL = 500;
+
+        // สถานะแอปพลิเคชัน
+        let currentPercent = 80.00;
+        let isCustomMode = false;
+        let part1Selection = Array(PART1_QUESTIONS.length).fill(0);
+        let part2Selection = Array(PART2_QUESTIONS.length).fill(0);
+
+        /**
+         * คำนวณคะแนนเป้าหมายจำนวนเต็มของแต่ละส่วน
+         * - pct >= 60: ใช้ Math.ceil (เกณฑ์ขั้นต่ำ)
+         * - pct < 60: ใช้ Math.floor (เพดานสูงสุดของต่ำกว่า 60%)
+         */
+        function computeTargetScore(maxScore, pct) {
+            const clamped = Math.max(0, Math.min(100, pct));
+            const raw = (maxScore * clamped) / 100;
+            if (clamped < 60) {
+                return Math.floor(raw + 1e-9);
+            }
+            return Math.ceil(raw - 1e-9);
+        }
+
+        /**
+         * อัลกอริทึมจัดสมดุลรายข้อ (Balanced Level Algorithm)
+         * เลือกระดับ (0..4) ให้ทุกข้อในส่วนนั้นอยู่ในระนาบใกล้เคียงกันมากที่สุด (ต่างกันไม่เกิน 1 ขั้น)
+         */
+        function computeBalancedSelection(questions, targetScore, isBelow60) {
+            const n = questions.length;
+            const sumAtLevel = (lvl) => questions.reduce((acc, q) => acc + q.options[lvl], 0);
+
+            let bestIndices = Array(n).fill(4);
+            let bestScore = sumAtLevel(4);
+            let foundValid = false;
+
+            for (let baseLvl = 4; baseLvl >= 0; baseLvl--) {
+                const candidateLevels = [baseLvl];
+                if (baseLvl > 0) candidateLevels.push(baseLvl - 1);
+
+                for (const otherLvl of candidateLevels) {
+                    const current = Array(n).fill(baseLvl);
+                    let currentSum = sumAtLevel(baseLvl);
+
+                    if (isBelow60) {
+                        if (currentSum > targetScore) {
+                            const relaxed = Array(n).fill(baseLvl);
+                            let s = sumAtLevel(baseLvl);
+                            for (let i = 0; i < n && s > targetScore; i++) {
+                                if (relaxed[i] < 4) {
+                                    s = s - questions[i].options[relaxed[i]] + questions[i].options[relaxed[i] + 1];
+                                    relaxed[i] += 1;
+                                }
+                            }
+                            if (s <= targetScore && (!foundValid || s > bestScore)) {
+                                foundValid = true;
+                                bestScore = s;
+                                bestIndices = relaxed;
+                            }
+                        } else {
+                            for (let i = 0; i < n; i++) {
+                                if (otherLvl < current[i]) {
+                                    const nextSum = currentSum - questions[i].options[current[i]] + questions[i].options[otherLvl];
+                                    if (nextSum <= targetScore) {
+                                        current[i] = otherLvl;
+                                        currentSum = nextSum;
+                                    }
+                                }
+                            }
+                            if (!foundValid || currentSum > bestScore) {
+                                foundValid = true;
+                                bestScore = currentSum;
+                                bestIndices = current;
+                            }
+                        }
+                    } else {
+                        for (let i = 0; i < n && currentSum < targetScore; i++) {
+                            if (otherLvl < current[i]) {
+                                currentSum = currentSum - questions[i].options[current[i]] + questions[i].options[otherLvl];
+                                current[i] = otherLvl;
+                            }
+                        }
+                        if (currentSum >= targetScore) {
+                            if (!foundValid || currentSum < bestScore) {
+                                foundValid = true;
+                                bestScore = currentSum;
+                                bestIndices = current;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!isBelow60 && !foundValid) {
+                bestIndices = Array(n).fill(0);
+            }
+            return bestIndices;
+        }
+
+        function applyBalancedForCurrentPercent() {
+            const isBelow60 = currentPercent < 60;
+            const target1 = computeTargetScore(MAX_PART1, currentPercent);
+            const target2 = computeTargetScore(MAX_PART2, currentPercent);
+
+            part1Selection = computeBalancedSelection(PART1_QUESTIONS, target1, isBelow60);
+            part2Selection = computeBalancedSelection(PART2_QUESTIONS, target2, isBelow60);
+            isCustomMode = false;
+        }
+
+        function sumSelection(questions, selection) {
+            return questions.reduce((acc, q, idx) => acc + q.options[selection[idx]], 0);
+        }
+
+        function formatDiv5(score) {
+            return (score / 5).toFixed(2);
+        }
+
+        function getGradeMeta(pct) {
+            if (pct >= 90) {
+                return {
+                    id: 'excellent',
+                    title: 'ระดับดีเยี่ยม (90%–100%)',
+                    desc: 'คะแนนช่วง 450 – 500 คะแนน',
+                    bannerClass: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+                    iconClass: 'bg-emerald-600 text-white'
+                };
+            }
+            if (pct >= 80) {
+                return {
+                    id: 'verygood',
+                    title: 'ระดับดีมาก (80%–89.99%)',
+                    desc: 'คะแนนช่วง 400 – 449 คะแนน',
+                    bannerClass: 'bg-blue-50 border-blue-200 text-blue-900',
+                    iconClass: 'bg-blue-600 text-white'
+                };
+            }
+            if (pct >= 70) {
+                return {
+                    id: 'good',
+                    title: 'ระดับดี (70%–79.99%)',
+                    desc: 'คะแนนช่วง 350 – 399 คะแนน',
+                    bannerClass: 'bg-amber-50 border-amber-200 text-amber-900',
+                    iconClass: 'bg-amber-500 text-white'
+                };
+            }
+            if (pct >= 60) {
+                return {
+                    id: 'fair',
+                    title: 'ระดับพอใช้ (60%–69.99%)',
+                    desc: 'คะแนนช่วง 300 – 349 คะแนน',
+                    bannerClass: 'bg-orange-50 border-orange-200 text-orange-900',
+                    iconClass: 'bg-orange-500 text-white'
+                };
+            }
+            return {
+                id: 'below',
+                title: 'ต่ำกว่าเกณฑ์ (ต่ำกว่า 60%)',
+                desc: 'คะแนนช่วง 0 – 299 คะแนน',
+                bannerClass: 'bg-rose-50 border-rose-200 text-rose-900',
+                iconClass: 'bg-rose-600 text-white'
+            };
+        }
+
+        function renderQuestionList(containerId, questions, selection, partIndex) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = questions.map((q, qIdx) => {
+                const selectedLvl = selection[qIdx];
+                const selectedScore = q.options[selectedLvl];
+                const buttonsHtml = q.options.map((score, lvlIdx) => {
+                    const isActive = lvlIdx === selectedLvl;
+                    const activeClasses = isActive
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm ring-2 ring-slate-900/20'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+                    return `
+                        <button type="button"
+                            data-part="${partIndex}"
+                            data-qindex="${qIdx}"
+                            data-lvl="${lvlIdx}"
+                            class="opt-btn flex-1 min-w-[52px] py-2 px-2 rounded-xl border text-center transition cursor-pointer ${activeClasses}">
+                            <div class="text-sm font-bold">${score}</div>
+                            <div class="text-[10px] opacity-75">ระดับ ${lvlIdx}</div>
+                        </button>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="rounded-2xl border border-slate-200/90 p-3.5 space-y-2.5 bg-white">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-slate-800">${q.label}</span>
+                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                                เลือก: ${selectedScore} คะแนน (ระดับ ${selectedLvl})
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-1.5 sm:gap-2">
+                            ${buttonsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            const sum1 = sumSelection(PART1_QUESTIONS, part1Selection);
+            const sum2 = sumSelection(PART2_QUESTIONS, part2Selection);
+            const total = sum1 + sum2;
+
+            const pct1 = (sum1 / MAX_PART1) * 100;
+            const pct2 = (sum2 / MAX_PART2) * 100;
+            const totalPct = (total / MAX_TOTAL) * 100;
+
+            // ซิงค์ตัวเลข % ด้านบนและ Slider
+            const pctInput = document.getElementById('percentInput');
+            const pctSlider = document.getElementById('percentSlider');
+            pctInput.value = currentPercent.toFixed(2);
+            pctSlider.value = currentPercent.toFixed(2);
+
+            // โหมด Badge
+            const modeBadge = document.getElementById('modeBadge');
+            if (isCustomMode) {
+                modeBadge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+                modeBadge.innerHTML = `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    <span>โหมด: ปรับแต่งเอง</span>
+                `;
+            } else {
+                modeBadge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200';
+                modeBadge.innerHTML = `
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span>โหมด: อัตโนมัติตามเกณฑ์</span>
+                `;
+            }
+
+            // เป้าหมายคำนวณ
+            const target1 = computeTargetScore(MAX_PART1, currentPercent);
+            const target2 = computeTargetScore(MAX_PART2, currentPercent);
+            const targetTotal = target1 + target2;
+            const isBelow60 = currentPercent < 60;
+
+            const grade = getGradeMeta(totalPct);
+            const banner = document.getElementById('statusBanner');
+            banner.className = `rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 transition-colors ${grade.bannerClass}`;
+            document.getElementById('statusIconWrap').className = `w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${grade.iconClass}`;
+            document.getElementById('statusTitle').textContent = grade.title;
+            document.getElementById('statusDesc').textContent = `${grade.desc} • คะแนนรวมปัจจุบัน ${total} คะแนน (${totalPct.toFixed(2)}%)`;
+            document.getElementById('statusRuleTag').textContent = isBelow60 ? 'เพดานสูงสุด (Math.floor)' : 'เกณฑ์ขั้นต่ำ (Math.ceil)';
+            document.getElementById('targetTotalPill').textContent = `เป้าคำนวณรวม: ${targetTotal}`;
+            document.getElementById('targetPart1Pill').textContent = `เป้าส่วนที่ 1: ${target1}`;
+            document.getElementById('targetPart2Pill').textContent = `เป้าส่วนที่ 2: ${target2}`;
+
+            // การ์ดสรุป 3 ใบ + ค่าหาร 5
+            document.getElementById('part1Score').textContent = sum1;
+            document.getElementById('part1PctBadge').textContent = `${pct1.toFixed(2)}%`;
+            document.getElementById('part1Bar').style.width = `${Math.min(100, (sum1 / MAX_PART1) * 100)}%`;
+            document.getElementById('part1Div5Badge').textContent = `หาร 5: ${formatDiv5(sum1)}`;
+            document.getElementById('part1TargetDiv5').textContent = `เป้า ÷ 5: ${formatDiv5(target1)}`;
+            document.getElementById('part1Compare').innerHTML = `<span>เป้า: ${target1}</span><span>${sum1 >= target1 ? 'ถึง/เกินเป้า' : `ขาดอีก ${target1 - sum1}`}</span>`;
+
+            document.getElementById('part2Score').textContent = sum2;
+            document.getElementById('part2PctBadge').textContent = `${pct2.toFixed(2)}%`;
+            document.getElementById('part2Bar').style.width = `${Math.min(100, (sum2 / MAX_PART2) * 100)}%`;
+            document.getElementById('part2Div5Badge').textContent = `หาร 5: ${formatDiv5(sum2)}`;
+            document.getElementById('part2TargetDiv5').textContent = `เป้า ÷ 5: ${formatDiv5(target2)}`;
+            document.getElementById('part2Compare').innerHTML = `<span>เป้า: ${target2}</span><span>${sum2 >= target2 ? 'ถึง/เกินเป้า' : `ขาดอีก ${target2 - sum2}`}</span>`;
+
+            document.getElementById('totalScore').textContent = total;
+            document.getElementById('totalPctBadge').textContent = `${totalPct.toFixed(2)}%`;
+            document.getElementById('totalBar').style.width = `${Math.min(100, (total / MAX_TOTAL) * 100)}%`;
+            document.getElementById('totalDiv5Badge').textContent = `หาร 5: ${formatDiv5(total)}`;
+            document.getElementById('totalTargetDiv5').textContent = `เป้า ÷ 5: ${formatDiv5(targetTotal)}`;
+            document.getElementById('totalCompare').innerHTML = `<span>เป้า: ${targetTotal}</span><span>${total >= targetTotal ? 'ถึง/เกินเป้า' : `ขาดอีก ${targetTotal - total}`}</span>`;
+
+            // ไฮไลท์ตารางประเมินค่า
+            document.querySelectorAll('.grade-row').forEach((row) => {
+                row.classList.remove('bg-emerald-50', 'bg-blue-50', 'bg-amber-50', 'bg-orange-50', 'bg-rose-50', 'ring-2', 'ring-inset', 'ring-emerald-400', 'ring-blue-400', 'ring-amber-400', 'ring-orange-400', 'ring-rose-400');
+            });
+            const activeRowMap = {
+                excellent: ['bg-emerald-50', 'ring-2', 'ring-inset', 'ring-emerald-400'],
+                verygood: ['bg-blue-50', 'ring-2', 'ring-inset', 'ring-blue-400'],
+                good: ['bg-amber-50', 'ring-2', 'ring-inset', 'ring-amber-400'],
+                fair: ['bg-orange-50', 'ring-2', 'ring-inset', 'ring-orange-400'],
+                below: ['bg-rose-50', 'ring-2', 'ring-inset', 'ring-rose-400']
+            };
+            const activeRow = document.getElementById(`gradeRow-${grade.id}`);
+            if (activeRow) {
+                activeRow.classList.add(...activeRowMap[grade.id]);
+            }
+
+            // วาดรายการคำถามทั้ง 2 ส่วน
+            renderQuestionList('part1List', PART1_QUESTIONS, part1Selection, 1);
+            renderQuestionList('part2List', PART2_QUESTIONS, part2Selection, 2);
+        }
+
+        function setPercentAndBalance(newPct) {
+            const parsed = Number(newPct);
+            if (Number.isNaN(parsed)) return;
+            currentPercent = Math.max(0, Math.min(100, Math.round(parsed * 100) / 100));
+            applyBalancedForCurrentPercent();
+            renderAll();
+        }
+
+        // Event Listeners
+        document.getElementById('percentInput').addEventListener('input', (e) => {
+            setPercentAndBalance(e.target.value);
+        });
+
+        document.getElementById('percentSlider').addEventListener('input', (e) => {
+            setPercentAndBalance(e.target.value);
+        });
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                setPercentAndBalance(btn.dataset.preset);
+            });
+        });
+
+        document.querySelectorAll('.grade-row').forEach((row) => {
+            row.addEventListener('click', () => {
+                setPercentAndBalance(row.dataset.jump);
+            });
+        });
+
+        document.getElementById('resetBalancedBtn').addEventListener('click', () => {
+            applyBalancedForCurrentPercent();
+            renderAll();
+        });
+
+        document.getElementById('part1MaxBtn').addEventListener('click', () => {
+            part1Selection = Array(PART1_QUESTIONS.length).fill(0);
+            isCustomMode = true;
+            const total = sumSelection(PART1_QUESTIONS, part1Selection) + sumSelection(PART2_QUESTIONS, part2Selection);
+            currentPercent = Math.round(((total / MAX_TOTAL) * 100) * 100) / 100;
+            renderAll();
+        });
+
+        document.getElementById('part1MinBtn').addEventListener('click', () => {
+            part1Selection = Array(PART1_QUESTIONS.length).fill(4);
+            isCustomMode = true;
+            const total = sumSelection(PART1_QUESTIONS, part1Selection) + sumSelection(PART2_QUESTIONS, part2Selection);
+            currentPercent = Math.round(((total / MAX_TOTAL) * 100) * 100) / 100;
+            renderAll();
+        });
+
+        document.getElementById('part2MaxBtn').addEventListener('click', () => {
+            part2Selection = Array(PART2_QUESTIONS.length).fill(0);
+            isCustomMode = true;
+            const total = sumSelection(PART1_QUESTIONS, part1Selection) + sumSelection(PART2_QUESTIONS, part2Selection);
+            currentPercent = Math.round(((total / MAX_TOTAL) * 100) * 100) / 100;
+            renderAll();
+        });
+
+        document.getElementById('part2MinBtn').addEventListener('click', () => {
+            part2Selection = Array(PART2_QUESTIONS.length).fill(4);
+            isCustomMode = true;
+            const total = sumSelection(PART1_QUESTIONS, part1Selection) + sumSelection(PART2_QUESTIONS, part2Selection);
+            currentPercent = Math.round(((total / MAX_TOTAL) * 100) * 100) / 100;
+            renderAll();
+        });
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.opt-btn');
+            if (!btn) return;
+            const part = Number(btn.dataset.part);
+            const qIndex = Number(btn.dataset.qindex);
+            const lvl = Number(btn.dataset.lvl);
+
+            if (part === 1) {
+                part1Selection[qIndex] = lvl;
+            } else if (part === 2) {
+                part2Selection[qIndex] = lvl;
+            }
+
+            isCustomMode = true;
+            const total = sumSelection(PART1_QUESTIONS, part1Selection) + sumSelection(PART2_QUESTIONS, part2Selection);
+            currentPercent = Math.round(((total / MAX_TOTAL) * 100) * 100) / 100;
+            renderAll();
+        });
+
+        // เริ่มต้นที่ 80.00%
+        applyBalancedForCurrentPercent();
+        renderAll();
+    </script>
+</body>
+</html>
